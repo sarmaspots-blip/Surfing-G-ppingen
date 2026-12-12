@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Surfing Göppingen - ICE 3 Train Runner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0d131f; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f8fafc; }
+  #game-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #creator-banner {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    letter-spacing: 0.4px; color: #ffffff; backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); pointer-events: none;
+  }
+  #hud {
+    position: fixed; top: 50px; left: 14px; right: 14px; z-index: 20;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+  }
+  .hud-card {
+    background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px; padding: 8px 12px; backdrop-filter: blur(6px);
+  }
+  .hud-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; }
+  .hud-val { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: #f8fafc; }
+  .speed-danger { color: #ef4444 !important; }
+  #route-pill {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    margin-top: 4px; color: #e2e8f0;
+  }
+  .route-dot { width: 7px; height: 7px; border-radius: 50%; background: #ec0016; }
+  #top-actions {
+    position: fixed; top: 50px; right: 14px; z-index: 25;
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+  }
+  .action-btn {
+    background: rgba(15, 23, 42, 0.85); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(6px); transition: background 0.15s;
+  }
+  .action-btn.active { background: #ec0016; border-color: #ff4d5e; color: #fff; }
+  #alert-banner {
+    position: fixed; top: 125px; left: 50%; transform: translateX(-50%); z-index: 24;
+    background: rgba(220, 38, 38, 0.92); color: #fff; padding: 8px 18px;
+    border-radius: 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.5px;
+    display: none; text-align: center; box-shadow: 0 6px 20px rgba(220, 38, 38, 0.5);
+  }
+  #mobile-controls {
+    position: fixed; bottom: 20px; left: 18px; right: 18px; z-index: 25;
+    display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+  }
+  #joystick-zone {
+    width: 112px; height: 112px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(255, 255, 255, 0.24);
+    position: relative; pointer-events: auto; touch-action: none;
+  }
+  #joystick-knob {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(236, 0, 22, 0.9); border: 2px solid #ffffff;
+    position: absolute; top: 31px; left: 31px; pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  .pad-buttons { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  .pad-btn {
+    width: 68px; height: 54px; border-radius: 14px;
+    background: rgba(15, 23, 42, 0.82); border: 2px solid rgba(255, 255, 255, 0.26);
+    color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0.5px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .pad-btn:active { background: #ec0016; border-color: #fff; transform: scale(0.95); }
+  #overlay {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(9, 13, 22, 0.86); backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
+  }
+  #overlay h1 { font-size: 28px; font-weight: 900; margin-bottom: 6px; letter-spacing: -0.5px; }
+  #overlay p { font-size: 14px; color: #cbd5e1; max-width: 360px; line-height: 1.5; margin-bottom: 18px; }
+  .ice-stripe { width: 120px; height: 5px; background: #ec0016; border-radius: 99px; margin: 0 auto 14px; }
+  #start-btn {
+    background: #ec0016; color: #fff; border: none; padding: 14px 32px;
+    border-radius: 14px; font-size: 16px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(236, 0, 22, 0.45);
+  }
+  #start-btn:active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+
+<div id="creator-banner">TikTok:🥷Sknzy🥷</div>
+
+<div id="hud">
+  <div class="hud-card">
+    <div class="hud-label">ICE 3 Velocity</div>
+    <div class="hud-val" id="speed-val">140 km/h</div>
+    <div id="route-pill"><span class="route-dot"></span><span id="station-val">Stuttgart Hbf → Göppingen</span></div>
+  </div>
+  <div class="hud-card" style="margin-right: 118px;">
+    <div class="hud-label">Distance</div>
+    <div class="hud-val" id="dist-val">0.0 km</div>
+  </div>
+</div>
+
+<div id="top-actions">
+  <div role="button" tabindex="0" class="action-btn active" id="btn-pov">POV: Rider</div>
+  <div role="button" tabindex="0" class="action-btn" id="btn-cine">Cinematic: Off</div>
+  <div role="button" tabindex="0" class="action-btn active" id="btn-audio">Audio: On</div>
+</div>
+
+<div id="alert-banner">⚠️ 285 KM/H AERODYNAMIC GRIP LOSS!</div>
+
+<canvas id="game-canvas"></canvas>
+
+<div id="mobile-controls">
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+  <div class="pad-buttons">
+    <div role="button" tabindex="0" class="pad-btn" id="btn-jump">JUMP</div>
+    <div role="button" tabindex="0" class="pad-btn" id="btn-duck">DUCK</div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="ice-stripe"></div>
+  <h1 id="overlay-title">SURFING GÖPPINGEN</h1>
+  <p id="overlay-desc">Ride the roof of the DB ICE 3 along the Filstalbahn (Stuttgart – Göppingen – Ulm). Dodge overhead catenary gantries, pantograph arcs, and platform DB Security! Hold on before 285 km/h grip loss.</p>
+  <div role="button" tabindex="0" id="start-btn">BOARD ICE 3 ROOF</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const speedEl = document.getElementById("speed-val");
+  const distEl = document.getElementById("dist-val");
+  const stationEl = document.getElementById("station-val");
+  const alertEl = document.getElementById("alert-banner");
+  const overlayEl = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlayDesc = document.getElementById("overlay-desc");
+  const startBtn = document.getElementById("start-btn");
+  const btnPov = document.getElementById("btn-pov");
+  const btnCine = document.getElementById("btn-cine");
+  const btnAudio = document.getElementById("btn-audio");
+
+  let W = window.innerWidth, H = window.innerHeight;
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // Web Audio Synthesizer for ICE 3 Traction Motor & Pantograph Sparks
+  let audioCtx = null;
+  let audioEnabled = true;
+  let motorOsc = null, motorGain = null;
+
+  function initAudio() {
+    if (!audioEnabled) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      motorOsc = audioCtx.createOscillator();
+      motorGain = audioCtx.createGain();
+      motorOsc.type = "sawtooth";
+      motorOsc.frequency.value = 65;
+      motorGain.gain.value = 0.035;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 260;
+      motorOsc.connect(filter);
+      filter.connect(motorGain);
+      motorGain.connect(audioCtx.destination);
+      motorOsc.start();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function playSparkSound() {
+    if (!audioEnabled || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(920 + Math.random() * 600, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.15);
+  }
+
+  function playJumpSound() {
+    if (!audioEnabled || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(420, audioCtx.currentTime + 0.16);
+    gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.16);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.17);
+  }
+
+  // Game State
+  let running = false;
+  let cameraMode = "rider"; // "rider" | "chase"
+  let cinematic = false;
+  let distanceKm = 0;
+  let speedKmh = 135;
+  let timeSec = 0;
+  let gripLossTimer = 0;
+  let slipOffset = 0;
+
+  const player = {
+    lane: 0,
+    targetLane: 0,
+    y: 0,
+    vy: 0,
+    ducking: false,
+    duckTimer: 0,
+    wobble: 0
+  };
+
+  let obstacles = [];
+  let sparks = [];
+  let scenery = [];
+  let spawnTimer = 0;
+  let sceneryTimer = 0;
+
+  // Route Milestones (Stuttgart -> Göppingen -> Ulm, 94 km loop)
+  function getRouteSegment(km) {
+    const mod = km % 94;
+    if (mod < 12) return "Stuttgart Hbf → Esslingen";
+    if (mod < 30) return "Plochingen → Ebersbach (Fils)";
+    if (mod < 48) return "Approaching Göppingen Bf!";
+    if (mod < 66) return "Göppingen → Geislingen Steige";
+    return "Amstetten → Ulm Hbf";
+  }
+
+  function resetGame() {
+    distanceKm = 0;
+    speedKmh = 135;
+    timeSec = 0;
+    gripLossTimer = 0;
+    slipOffset = 0;
+    player.lane = 0;
+    player.targetLane = 0;
+    player.y = 0;
+    player.vy = 0;
+    player.ducking = false;
+    player.duckTimer = 0;
+    obstacles = [];
+    sparks = [];
+    scenery = [];
+    spawnTimer = 0.8;
+    alertEl.style.display = "none";
+  }
+
+  function triggerJump() {
+    if (!running) return;
+    if (player.y <= 0.01) {
+      player.vy = 13.5;
+      player.ducking = false;
+      playJumpSound();
+    }
+  }
+
+  function triggerDuck() {
+    if (!running) return;
+    player.ducking = true;
+    player.duckTimer = 0.72;
+    if (player.y > 0) player.vy = -16;
+  }
+
+  function moveLane(dir) {
+    if (!running) return;
+    player.targetLane = Math.max(-1, Math.min(1, player.targetLane + dir));
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") moveLane(-1);
+    if (e.code === "ArrowRight" || e.code === "KeyD") moveLane(1);
+    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") triggerJump();
+    if (e.code === "ArrowDown" || e.code === "KeyS") triggerDuck();
+  });
+
+  // Mobile Joystick
+  const joyZone = document.getElementById("joystick-zone");
+  const joyKnob = document.getElementById("joystick-knob");
+  let joyActive = false, joyStartX = 0, joyStartY = 0, joyMoved = false;
+
+  joyZone.addEventListener("pointerdown", (e) => {
+    joyActive = true;
+    joyMoved = false;
+    joyStartX = e.clientX;
+    joyStartY = e.clientY;
+    joyZone.setPointerCapture(e.pointerId);
+  });
+
+  joyZone.addEventListener("pointermove", (e) => {
+    if (!joyActive) return;
+    const dx = e.clientX - joyStartX;
+    const dy = e.clientY - joyStartY;
+    const dist = Math.hypot(dx, dy);
+    const maxR = 34;
+    const clampedX = dist > maxR ? (dx / dist) * maxR : dx;
+    const clampedY = dist > maxR ? (dy / dist) * maxR : dy;
+    joyKnob.style.transform = "translate(" + clampedX + "px, " + clampedY + "px)";
+
+    if (!joyMoved && dist > 18) {
+      joyMoved = true;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        moveLane(dx > 0 ? 1 : -1);
+      } else if (dy < -16) {
+        triggerJump();
+      } else if (dy > 16) {
+        triggerDuck();
+      }
+    }
+  });
+
+  function resetJoystick() {
+    joyActive = false;
+    joyKnob.style.transform = "translate(0px, 0px)";
+  }
+  joyZone.addEventListener("pointerup", resetJoystick);
+  joyZone.addEventListener("pointercancel", resetJoystick);
+
+  document.getElementById("btn-jump").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerJump(); });
+  document.getElementById("btn-duck").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDuck(); });
+
+  btnPov.addEventListener("click", () => {
+    cameraMode = cameraMode === "rider" ? "chase" : "rider";
+    btnPov.textContent = cameraMode === "rider" ? "POV: Rider" : "POV: Roof Chase";
+    btnPov.classList.toggle("active", cameraMode === "rider");
+  });
+
+  btnCine.addEventListener("click", () => {
+    cinematic = !cinematic;
+    btnCine.textContent = cinematic ? "Cinematic: On" : "Cinematic: Off";
+    btnCine.classList.toggle("active", cinematic);
+  });
+
+  btnAudio.addEventListener("click", () => {
+    audioEnabled = !audioEnabled;
+    btnAudio.textContent = audioEnabled ? "Audio: On" : "Audio: Off";
+    btnAudio.classList.toggle("active", audioEnabled);
+    if (!audioEnabled && audioCtx) audioCtx.suspend();
+    if (audioEnabled && audioCtx) audioCtx.resume();
+  });
+
+  startBtn.addEventListener("click", () => {
+    initAudio();
+    resetGame();
+    running = true;
+    overlayEl.style.display = "none";
+  });
+
+  function endGame(reasonTitle, reasonDesc) {
+    running = false;
+    alertEl.style.display = "none";
+    overlayTitle.textContent = reasonTitle;
+    overlayDesc.textContent = reasonDesc + " Distance covered: " + distanceKm.toFixed(1) + " km on the Stuttgart–Göppingen–Ulm corridor.";
+    startBtn.textContent = "RIDE AGAIN";
+    overlayEl.style.display = "flex";
+    if (motorGain && audioCtx) motorGain.gain.setTargetAtTime(0.001, audioCtx.currentTime, 0.1);
+  }
+
+  function spawnSparkBurst(x, y, z) {
+    playSparkSound();
+    for (let i = 0; i < 18; i++) {
+      sparks.push({
+        x, y, z,
+        vx: (Math.random() - 0.5) * 9,
+        vy: Math.random() * 7 + 2,
+        vz: (Math.random() - 0.5) * 6,
+        life: 0.45 + Math.random() * 0.25
+      });
+    }
+  }
+
+  // 3D Perspective Projection
+  function project(x, y, z, camX, camY, camTilt) {
+    const fov = 420;
+    const dz = Math.max(0.8, z);
+    const scale = fov / dz;
+    const rx = (x - camX) * Math.cos(camTilt) - (y - camY) * Math.sin(camTilt);
+    const ry = (x - camX) * Math.sin(camTilt) + (y - camY) * Math.cos(camTilt);
+    return {
+      sx: W * 0.5 + rx * scale,
+      sy: H * 0.54 - ry * scale,
+      scale
+    };
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (running) {
+      timeSec += dt;
+      speedKmh = Math.min(292, speedKmh + dt * 4.8);
+      const speedMs = speedKmh / 3.6;
+      distanceKm += (speedMs * dt) / 1000;
+
+      if (motorOsc && audioCtx && audioEnabled) {
+        motorOsc.frequency.setTargetAtTime(55 + speedKmh * 0.65, audioCtx.currentTime, 0.08);
+        motorGain.gain.setTargetAtTime(0.04, audioCtx.currentTime, 0.08);
+      }
+
+      // 285 km/h Aerodynamic Grip-Loss Sequence
+      if (speedKmh >= 285) {
+        gripLossTimer += dt;
+        alertEl.style.display = "block";
+        slipOffset = Math.sin(timeSec * 26) * (gripLossTimer * 0.42);
+        player.wobble = Math.sin(timeSec * 32) * 0.35;
+        if (gripLossTimer > 3.6) {
+          endGame("BLOWN OFF AT 285 KM/H!", "Extreme aerodynamic slipstream at 285 km/h broke your roof grip near Göppingen!");
+        }
+      } else {
+        gripLossTimer = 0;
+        slipOffset = 0;
+        alertEl.style.display = "none";
+      }
+
+      player.lane += (player.targetLane - player.lane) * Math.min(1, dt * 13);
+      if (player.y > 0 || player.vy !== 0) {
+        player.y += player.vy * dt;
+        player.vy -= 34 * dt;
+        if (player.y <= 0) {
+          player.y = 0;
+          player.vy = 0;
+        }
+      }
+      if (player.ducking) {
+        player.duckTimer -= dt;
+        if (player.duckTimer <= 0) player.ducking = false;
+      }
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnTimer = Math.max(0.68, 1.55 - (speedKmh - 135) * 0.0045);
+        const r = Math.random();
+        const lane = [-1, 0, 1][Math.floor(Math.random() * 3)];
+        if (r < 0.3) {
+          obstacles.push({ type: "catenary", lane: 0, z: 95, passed: false });
+        } else if (r < 0.58) {
+          obstacles.push({ type: "pantograph", lane, z: 95, sparked: false });
+        } else if (r < 0.82) {
+          obstacles.push({ type: "hvac", lane, z: 95 });
+        } else {
+          obstacles.push({ type: "security", lane, z: 95 });
+        }
+      }
+
+      sceneryTimer -= dt;
+      if (sceneryTimer <= 0) {
+        sceneryTimer = 0.24;
+        scenery.push({ z: 100, isStation: Math.abs((distanceKm % 47) - 38) < 2.2 });
+      }
+
+      const zSpeed = speedMs * 0.85;
+      for (let i = scenery.length - 1; i >= 0; i--) {
+        scenery[i].z -= zSpeed * dt;
+        if (scenery[i].z < 1) scenery.splice(i, 1);
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+        ob.z -= zSpeed * dt;
+
+        if (ob.type === "pantograph" && !ob.sparked && ob.z < 42) {
+          ob.sparked = true;
+          spawnSparkBurst(ob.lane * 1.15, 1.35, ob.z);
+        }
+
+        if (ob.z > 5.4 && ob.z < 7.4) {
+          if (ob.type === "catenary") {
+            if (!player.ducking) {
+              endGame("HIT OVERHEAD CATENARY!", "You failed to duck beneath the 15 kV DB overhead contact wire.");
+            }
+          } else {
+            const laneDiff = Math.abs((player.lane + slipOffset) - ob.lane);
+            if (laneDiff < 0.48 && player.y < 1.15) {
+              if (ob.type === "pantograph") {
+                spawnSparkBurst(ob.lane * 1.15, 1.2, ob.z);
+                endGame("PANTOGRAPH ARC SHOCK!", "High-voltage 15 kV pantograph flashover on the ICE 3 roof!");
+              } else if (ob.type === "security") {
+                endGame("SPOTTED BY DB SECURITY!", "DB Sicherheit on the Göppingen platform flagged your roof run!");
+              } else {
+                endGame("CLIPPED ICE 3 ROOF POD!", "You tripped over an aerodynamic roof fairing at " + Math.round(speedKmh) + " km/h.");
+              }
+            }
+          }
+        }
+
+        if (ob.z < 1) obstacles.splice(i, 1);
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.z += s.vz * dt;
+        s.vy -= 18 * dt;
+        s.life -= dt;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+
+      speedEl.textContent = Math.round(speedKmh) + " km/h";
+      speedEl.classList.toggle("speed-danger", speedKmh >= 285);
+      distEl.textContent = distanceKm.toFixed(1) + " km";
+      stationEl.textContent = getRouteSegment(distanceKm);
+    }
+
+    // Render 3D Scene
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.6);
+    skyGrad.addColorStop(0, "#0b132b");
+    skyGrad.addColorStop(0.65, "#1c2541");
+    skyGrad.addColorStop(1, "#3a506b");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Swabian Jura / Hohenstaufen Silhouette
+    ctx.fillStyle = "#141e30";
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.56);
+    ctx.lineTo(W * 0.18, H * 0.44);
+    ctx.lineTo(W * 0.32, H * 0.49);
+    ctx.lineTo(W * 0.52, H * 0.39);
+    ctx.lineTo(W * 0.68, H * 0.48);
+    ctx.lineTo(W * 0.86, H * 0.43);
+    ctx.lineTo(W, H * 0.55);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, H * 0.54, W, H * 0.46);
+
+    const cineSway = cinematic ? Math.sin(timeSec * 1.4) * 1.1 : 0;
+    const cineTilt = cinematic ? Math.sin(timeSec * 1.1) * 0.08 : (player.lane * -0.03);
+    const camX = (cameraMode === "rider" ? (player.lane + slipOffset) * 0.65 : 0) + cineSway;
+    const camY = (cameraMode === "rider" ? 2.25 + player.y * 0.45 : 3.35) + (cinematic ? Math.cos(timeSec * 1.7) * 0.35 : 0);
+
+    // ICE 3 Roof Deck (White + DB Traffic Red Stripe)
+    const nearL = project(-1.85, 0, 1.5, camX, camY, cineTilt);
+    const nearR = project(1.85, 0, 1.5, camX, camY, cineTilt);
+    const farL = project(-1.85, 0, 98, camX, camY, cineTilt);
+    const farR = project(1.85, 0, 98, camX, camY, cineTilt);
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.moveTo(nearL.sx, nearL.sy);
+    ctx.lineTo(nearR.sx, nearR.sy);
+    ctx.lineTo(farR.sx, farR.sy);
+    ctx.lineTo(farL.sx, farL.sy);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#ec0016";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(nearL.sx, nearL.sy);
+    ctx.lineTo(farL.sx, farL.sy);
+    ctx.moveTo(nearR.sx, nearR.sy);
+    ctx.lineTo(farR.sx, farR.sy);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.5;
+    [-0.58, 0.58].forEach((lx) => {
+      const p1 = project(lx, 0.01, 1.5, camX, camY, cineTilt);
+      const p2 = project(lx, 0.01, 98, camX, camY, cineTilt);
+      ctx.beginPath();
+      ctx.moveTo(p1.sx, p1.sy);
+      ctx.lineTo(p2.sx, p2.sy);
+      ctx.stroke();
+    });
+
+    scenery.forEach((sc) => {
+      const mastL = project(-3.4, 0, sc.z, camX, camY, cineTilt);
+      const mastTop = project(-3.4, 3.6, sc.z, camX, camY, cineTilt);
+      const armTip = project(1.8, 3.3, sc.z, camX, camY, cineTilt);
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = Math.max(1, mastL.scale * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(mastL.sx, mastL.sy);
+      ctx.lineTo(mastTop.sx, mastTop.sy);
+      ctx.lineTo(armTip.sx, armTip.sy);
+      ctx.stroke();
+
+      if (sc.isStation) {
+        const platNear = project(2.4, -0.5, sc.z, camX, camY, cineTilt);
+        const platFar = project(5.6, -0.5, sc.z, camX, camY, cineTilt);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = Math.max(2, platNear.scale * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(platNear.sx, platNear.sy);
+        ctx.lineTo(platFar.sx, platFar.sy);
+        ctx.stroke();
+      }
+    });
+
+    const sortedObs = [...obstacles].sort((a, b) => b.z - a.z);
+    sortedObs.forEach((ob) => {
+      if (ob.type === "catenary") {
+        const pL = project(-2.3, 1.35, ob.z, camX, camY, cineTilt);
+        const pR = project(2.3, 1.35, ob.z, camX, camY, cineTilt);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = Math.max(2, pL.scale * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(pL.sx, pL.sy);
+        ctx.lineTo(pR.sx, pR.sy);
+        ctx.stroke();
+      } else if (ob.type === "pantograph") {
+        const base = project(ob.lane * 1.15, 0, ob.z, camX, camY, cineTilt);
+        const knee = project(ob.lane * 1.15 - 0.35, 0.9, ob.z, camX, camY, cineTilt);
+        const head = project(ob.lane * 1.15, 1.65, ob.z, camX, camY, cineTilt);
+        ctx.strokeStyle = "#ec0016";
+        ctx.lineWidth = Math.max(2.5, base.scale * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(base.sx, base.sy);
+        ctx.lineTo(knee.sx, knee.sy);
+        ctx.lineTo(head.sx, head.sy);
+        ctx.stroke();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(head.sx, head.sy, Math.max(3, base.scale * 0.18), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ob.type === "hvac") {
+        const p = project(ob.lane * 1.15, 0.35, ob.z, camX, camY, cineTilt);
+        const w = p.scale * 0.78;
+        const h = p.scale * 0.45;
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(p.sx - w * 0.5, p.sy - h * 0.5, w, h);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(p.sx - w * 0.5, p.sy - h * 0.5, w, h);
+      } else if (ob.type === "security") {
+        const guard = project(ob.lane * 1.15, 0.55, ob.z, camX, camY, cineTilt);
+        const r = Math.max(4, guard.scale * 0.28);
+        ctx.fillStyle = "#1d4ed8";
+        ctx.beginPath();
+        ctx.arc(guard.sx, guard.sy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(guard.sx - r * 0.9, guard.sy - r * 0.25, r * 1.8, r * 0.45);
+      }
+    });
+
+    sparks.forEach((s) => {
+      const sp = project(s.x, s.y, s.z, camX, camY, cineTilt);
+      ctx.fillStyle = Math.random() > 0.4 ? "#fde047" : "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(sp.sx, sp.sy, Math.max(1.8, sp.scale * 0.08), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    if (cameraMode === "chase" || cinematic) {
+      const px = (player.lane + slipOffset) * 1.15;
+      const py = player.y + (player.ducking ? 0.35 : 0.85);
+      const pPos = project(px, py, 6.5, camX, camY, cineTilt);
+      const bodyH = pPos.scale * (player.ducking ? 0.55 : 1.05);
+      const bodyW = pPos.scale * 0.42;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(pPos.sx - bodyW * 0.5, pPos.sy - bodyH * 0.5, bodyW, bodyH);
+      ctx.fillStyle = "#ec0016";
+      ctx.fillRect(pPos.sx - bodyW * 0.5, pPos.sy - bodyH * 0.2, bodyW, bodyH * 0.22);
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
